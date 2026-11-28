@@ -97,10 +97,10 @@
                     </table>
                 </div>
                 <!-- BARRA FIJA INFERIOR DE TOTAL Y GUARDAR -->
-                <div class="sticky bottom-0 z-20 bg-white border-t pt-3 pb-2 px-2 -mx-2 mt-2 flex justify-between items-center shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.08)] rounded-b-lg">
-                    <div class="text-base font-bold text-gray-800">Total Pedido: <span id="label-gran-total-pedido" class="text-blue-900">L. 0</span></div>
-                    <button type="button" onclick="guardarPedidoActual()" class="bg-green-600 text-white px-4 py-3 rounded-lg font-semibold hover:bg-green-700 shadow flex items-center justify-center" title="Guardar Pedido">
-                        <i class="fa-solid fa-check text-xl"></i>
+                <div class="sticky bottom-0 z-20 bg-white border-t pt-2 pb-1.5 px-3 -mx-2 mt-2 flex justify-between items-center shadow-[0_-2px_4px_rgba(0,0,0,0.06)] rounded-b-lg">
+                    <div class="text-sm font-bold text-gray-800">Total Pedido: <span id="label-gran-total-pedido" class="text-blue-900">L. 0</span></div>
+                    <button type="button" onclick="guardarPedidoActual()" class="bg-green-600 text-white px-3 py-1.5 rounded-md font-semibold hover:bg-green-700 shadow-sm flex items-center justify-center" title="Guardar Pedido">
+                        <i class="fa-solid fa-check text-base"></i>
                     </button>
                 </div>
             </div>
@@ -161,7 +161,7 @@
                     </div>
                 </div>
                 <div class="bg-white p-6 rounded-lg shadow border-l-4 border-yellow-500">
-                    <div class="text-sm text-gray-500 font-medium mb-2">Venta Por Cliente (Pedido 01 al Último)</div>
+                    <div class="text-sm text-gray-500 font-medium mb-2">Venta Por Cliente (Más Reciente al Más Antiguo)</div>
                     <div class="overflow-y-auto max-h-96">
                         <div id="resumen-venta-cliente" class="text-xs text-gray-800">Sin ventas registradas</div>
                     </div>
@@ -189,7 +189,7 @@
                             <div id="detalle-prod-titulo" class="text-sm font-bold text-gray-900"></div>
                             <div id="detalle-prod-numeros" class="flex flex-wrap gap-1.5 pt-1"></div>
                         </div>
-                        <button type="button" onclick="cerrarDetalleProducto()" class="text-gray-500 hover:text-red-600 px-2 py-1 text-base font-bold" title="Cerrar detalle">
+                        <button type="button" onclick="cerrarDetalleProducto()" class="text-gray-500 hover:text-red-600 px-2 py-1 text-base font-bold" title="Cerrar detalle y limpiar filtro">
                             <i class="fa-solid fa-xmark"></i>
                         </button>
                     </div>
@@ -1374,8 +1374,8 @@
             }
             let mapaFechas = {};
             let mapaClientes = {};
-            let pedidosOrdenAsc = [...pedidosActivos].sort((a, b) => getNumeroPedidoOrden(a) - getNumeroPedidoOrden(b));
-            pedidosOrdenAsc.forEach(p => {
+            let pedidosOrdenDesc = [...pedidosActivos].sort((a, b) => getNumeroPedidoOrden(b) - getNumeroPedidoOrden(a));
+            pedidosOrdenDesc.forEach(p => {
                 if (p && p.total > 0 && p.fecha) {
                     let fechaStd = formatearFechaStandard(p.fecha);
                     if (fechaStd && fechaStd !== "SIN FECHA") {
@@ -1388,16 +1388,16 @@
                 let cod = p.cliente.codigo;
                 let numPedido = getNumeroPedidoOrden(p);
                 if(!mapaClientes[cod]) {
-                    mapaClientes[cod] = { nombre: p.cliente.nombre, total: 0, primerPedido: numPedido };
-                } else if (numPedido > 0 && (mapaClientes[cod].primerPedido === 0 || numPedido < mapaClientes[cod].primerPedido)) {
-                    mapaClientes[cod].primerPedido = numPedido;
+                    mapaClientes[cod] = { nombre: p.cliente.nombre, total: 0, pedidoReciente: numPedido };
+                } else if (numPedido > mapaClientes[cod].pedidoReciente) {
+                    mapaClientes[cod].pedidoReciente = numPedido;
                 }
                 mapaClientes[cod].total += p.total;
             });
             let clientesOrdenados = Object.keys(mapaClientes).sort((a, b) => {
-                let numA = mapaClientes[a].primerPedido || Number.MAX_SAFE_INTEGER;
-                let numB = mapaClientes[b].primerPedido || Number.MAX_SAFE_INTEGER;
-                if (numA !== numB) return numA - numB;
+                let numA = mapaClientes[a].pedidoReciente || 0;
+                let numB = mapaClientes[b].pedidoReciente || 0;
+                if (numB !== numA) return numB - numA;
                 return a.localeCompare(b);
             });
             let top6Fechas = Object.keys(mapaFechas)
@@ -1450,11 +1450,14 @@
                 limpiarYcerrarBuscadorRankingProducto();
             }
         }
-        function limpiarYcerrarBuscadorRankingProducto() {
-            const cont = document.getElementById('contenedor-buscador-ranking-prod');
+        function limpiarFiltroRankingProducto() {
             const input = document.getElementById('input-buscar-ranking-prod');
             filtroRankingProductoTexto = "";
             if (input) input.value = "";
+        }
+        function limpiarYcerrarBuscadorRankingProducto() {
+            const cont = document.getElementById('contenedor-buscador-ranking-prod');
+            limpiarFiltroRankingProducto();
             if (cont) cont.classList.add('hidden');
             renderResumenProducto();
         }
@@ -1626,14 +1629,19 @@
             panel.classList.remove('hidden');
         }
         function cerrarDetalleProducto(limpiarSeleccion = true) {
+            let habiaFiltro = Boolean(filtroRankingProductoTexto);
             if (limpiarSeleccion) {
                 productoSeleccionadoRanking = null;
+                limpiarFiltroRankingProducto();
                 document.querySelectorAll('#tabla-ranking-productos tr').forEach(tr => {
                     tr.classList.remove('bg-blue-100', 'ring-1', 'ring-inset', 'ring-blue-400');
                 });
             }
             const panel = document.getElementById('detalle-pedidos-producto');
             if (panel) panel.classList.add('hidden');
+            if (limpiarSeleccion && habiaFiltro) {
+                renderResumenProducto();
+            }
         }
         function poblarSelectorSemanasExportar() {
             const select = document.getElementById('select-semana-exportar');
