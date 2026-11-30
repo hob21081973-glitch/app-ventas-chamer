@@ -97,11 +97,18 @@
                     </table>
                 </div>
                 <!-- BARRA FIJA INFERIOR DE TOTAL Y GUARDAR -->
-                <div class="sticky bottom-0 z-20 bg-white border-t pt-1.0 pb-1.0 px-2 -mx-1 mt-1 flex justify-between items-center shadow-[0_-2px_4px_rgba(0,0,0,0.06)] rounded-b-lg">
+                <div class="sticky bottom-0 z-20 bg-white border-t pt-2 pb-1.5 px-3 -mx-2 mt-2 flex justify-between items-center shadow-[0_-2px_4px_rgba(0,0,0,0.06)] rounded-b-lg">
                     <div class="text-sm font-bold text-gray-800">Total Pedido: <span id="label-gran-total-pedido" class="text-blue-900">L. 0</span></div>
                     <button type="button" onclick="guardarPedidoActual()" class="bg-green-600 text-white px-3 py-1.5 rounded-md font-semibold hover:bg-green-700 shadow-sm flex items-center justify-center" title="Guardar Pedido">
                         <i class="fa-solid fa-check text-base"></i>
                     </button>
+                </div>
+                <!-- LÍNEA DE OBSERVACIÓN JUSTO DESPUÉS DEL GRAN TOTAL -->
+                <div class="mt-3 pt-2 border-t border-gray-100">
+                    <label for="input-observacion-pedido" class="block text-xs font-bold text-gray-700 uppercase mb-1">
+                        <i class="fa-regular fa-comment-dots text-blue-900 mr-1"></i> Observación del Pedido
+                    </label>
+                    <input type="text" id="input-observacion-pedido" placeholder="Indicaciones, cambio de dato del cliente o del pedido..." class="uppercase-input w-full p-2 text-sm border rounded-md bg-gray-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none" oninput="actualizarObservacionBorrador()">
                 </div>
             </div>
         </div>
@@ -251,7 +258,7 @@
                 <div class="flex items-center gap-2 w-full md:w-auto">
                     <label class="text-sm font-semibold text-gray-700 whitespace-nowrap">Seleccionar Semana:</label>
                     <select id="select-semana-exportar" onchange="actualizarReportesExportacionPorSemana()" class="uppercase-input p-2 border rounded-md text-sm font-bold text-blue-900 bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:outline-none w-full md:w-48">
-                        <option value="TODAS">TODAS</option>
+                        <option value="TODAS">TODAS LAS SEMANAS</option>
                     </select>
                 </div>
             </div>
@@ -540,6 +547,7 @@
         let listaProductos = [];
         let pedidoActualCliente = JSON.parse(localStorage.getItem('app_ventas_ch_borrador_cliente')) || null;
         let itemsPedidoActual = JSON.parse(localStorage.getItem('app_ventas_ch_borrador_items')) || [];
+        let observacionPedidoActual = localStorage.getItem('app_ventas_ch_borrador_observacion') || "";
         let historialPedidos = JSON.parse(localStorage.getItem('app_ventas_ch_pedidos')) || [];
         let reportesSemanales = JSON.parse(localStorage.getItem('app_ventas_ch_semanales')) || {};
         let productoSeleccionadoTemporal = null;
@@ -558,6 +566,12 @@
         function guardarBorrador() {
             localStorage.setItem('app_ventas_ch_borrador_cliente', JSON.stringify(pedidoActualCliente));
             localStorage.setItem('app_ventas_ch_borrador_items', JSON.stringify(itemsPedidoActual));
+            localStorage.setItem('app_ventas_ch_borrador_observacion', observacionPedidoActual);
+        }
+        function actualizarObservacionBorrador() {
+            const inputObs = document.getElementById('input-observacion-pedido');
+            observacionPedidoActual = inputObs ? inputObs.value.toUpperCase() : "";
+            guardarBorrador();
         }
         function formatLempiras(monto) {
             return "L. " + Math.round(monto || 0).toLocaleString('en-US');
@@ -575,7 +589,8 @@
                 pedidos: JSON.parse(localStorage.getItem('app_ventas_ch_pedidos')) || [],
                 semanales: JSON.parse(localStorage.getItem('app_ventas_ch_semanales')) || {},
                 borradorItems: JSON.parse(localStorage.getItem('app_ventas_ch_borrador_items')) || [],
-                borradorCliente: JSON.parse(localStorage.getItem('app_ventas_ch_borrador_cliente')) || null
+                borradorCliente: JSON.parse(localStorage.getItem('app_ventas_ch_borrador_cliente')) || null,
+                borradorObservacion: localStorage.getItem('app_ventas_ch_borrador_observacion') || ""
             };
             let blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' });
             let url = URL.createObjectURL(blob);
@@ -596,6 +611,7 @@
                     if (datos.semanales) localStorage.setItem('app_ventas_ch_semanales', JSON.stringify(datos.semanales));
                     if (datos.borradorItems) localStorage.setItem('app_ventas_ch_borrador_items', JSON.stringify(datos.borradorItems));
                     if (datos.borradorCliente) localStorage.setItem('app_ventas_ch_borrador_cliente', JSON.stringify(datos.borradorCliente));
+                    if (typeof datos.borradorObservacion === 'string') localStorage.setItem('app_ventas_ch_borrador_observacion', datos.borradorObservacion);
                     alert("¡Respaldo restaurado con éxito!");
                     location.reload();
                 } catch (err) {
@@ -647,6 +663,8 @@
                 const inputCliente = document.getElementById('input-buscar-cliente');
                 if(inputCliente) inputCliente.value = `[${pedidoActualCliente.codigo}] ${pedidoActualCliente.nombre}`;
             }
+            const inputObs = document.getElementById('input-observacion-pedido');
+            if (inputObs) inputObs.value = observacionPedidoActual;
             renderTablaPedidoActual();
             renderHistorial();
             renderResumenGeneral();
@@ -1056,6 +1074,8 @@
                 alert("Debe agregar al menos un producto al pedido.");
                 return;
             }
+            const inputObs = document.getElementById('input-observacion-pedido');
+            const obsTexto = (inputObs ? inputObs.value : observacionPedidoActual || "").toUpperCase().trim();
             let totalPedido = itemsPedidoActual.reduce((acc, item) => acc + (item.precio * item.cantidad), 0);
             if(editandoPedidoId !== null) {
                 let pedido = historialPedidos.find(p => p.id === editandoPedidoId);
@@ -1063,6 +1083,7 @@
                     pedido.cliente = pedidoActualCliente;
                     pedido.items = [...itemsPedidoActual];
                     pedido.total = totalPedido;
+                    pedido.observacion = obsTexto;
                     if (pedido.gestionado) {
                         pedido.valorEntrega = totalPedido;
                     }
@@ -1084,6 +1105,7 @@
                     cliente: pedidoActualCliente,
                     items: [...itemsPedidoActual],
                     total: totalPedido,
+                    observacion: obsTexto,
                     fecha: fechaHoy,
                     valorEntrega: null,
                     comentarioEntrega: "",
@@ -1096,6 +1118,8 @@
             
             pedidoActualCliente = null;
             itemsPedidoActual = [];
+            observacionPedidoActual = "";
+            if (inputObs) inputObs.value = "";
             guardarBorrador();
             limpiarCliente();
             renderTablaPedidoActual();
@@ -1144,13 +1168,16 @@
                                 </div>
                             `).join('')}
                         </div>
-                        <div class="flex justify-between items-center pt-2 border-t">
-                            <div class="font-bold text-gray-800">Total: ${formatLempiras(p.total)}</div>
-                            <div class="flex gap-2">
-                                <button type="button" onclick="editarPedido('${p.id}')" class="bg-blue-100 text-blue-700 px-3 py-1 rounded text-sm font-semibold hover:bg-blue-200">Editar</button>
-                                <button type="button" onclick="generarPdfPedidoIndividual('${p.id}')" class="bg-red-100 text-red-700 px-3 py-1 rounded text-sm font-semibold hover:bg-red-200">Pdf</button>
-                                <button type="button" onclick="eliminarPedido('${p.id}')" class="bg-gray-100 text-gray-700 px-3 py-1 rounded text-sm font-semibold hover:bg-gray-200">Eliminar</button>
+                        <div class="space-y-2 pt-2 border-t">
+                            <div class="flex justify-between items-center">
+                                <div class="font-bold text-gray-800">Total: ${formatLempiras(p.total)}</div>
+                                <div class="flex gap-2">
+                                    <button type="button" onclick="editarPedido('${p.id}')" class="bg-blue-100 text-blue-700 px-3 py-1 rounded text-sm font-semibold hover:bg-blue-200">Editar</button>
+                                    <button type="button" onclick="generarPdfPedidoIndividual('${p.id}')" class="bg-red-100 text-red-700 px-3 py-1 rounded text-sm font-semibold hover:bg-red-200">Pdf</button>
+                                    <button type="button" onclick="eliminarPedido('${p.id}')" class="bg-gray-100 text-gray-700 px-3 py-1 rounded text-sm font-semibold hover:bg-gray-200">Eliminar</button>
+                                </div>
                             </div>
+                            ${p.observacion ? `<div class="text-xs text-gray-700 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5"><span class="font-bold text-amber-900">Observación:</span> ${p.observacion}</div>` : ''}
                         </div>
                     </div>
                 </div>
@@ -1267,8 +1294,11 @@
             editandoPedidoId = id;
             pedidoActualCliente = pedido.cliente;
             itemsPedidoActual = [...pedido.items];
+            observacionPedidoActual = (pedido.observacion || "").toUpperCase();
             const inputCliente = document.getElementById('input-buscar-cliente');
             if(inputCliente) inputCliente.value = `[${pedido.cliente.codigo}] ${pedido.cliente.nombre}`;
+            const inputObs = document.getElementById('input-observacion-pedido');
+            if(inputObs) inputObs.value = observacionPedidoActual;
             renderTablaPedidoActual();
             guardarBorrador();
             
@@ -1329,6 +1359,12 @@
             y += 4;
             doc.setFont("helvetica", "bold");
             doc.text(`Gran Total: ${formatLempiras(pedido.total)}`, 14, y);
+            if (pedido.observacion && pedido.observacion.trim() !== "") {
+                y += 7;
+                doc.setFont("helvetica", "normal");
+                let lineasObs = doc.splitTextToSize(`Observación: ${pedido.observacion.trim()}`, 180);
+                doc.text(lineasObs, 14, y);
+            }
             doc.save(`Pedido_${pedido.id}_${pedido.cliente.nombre.substring(0, 15)}.pdf`);
         }
         function parseFechaTimestamp(strFecha) {
@@ -1649,7 +1685,7 @@
             let valorActual = select.value;
             let semanasKeys = Object.keys(reportesSemanales);
             
-            select.innerHTML = `<option value="TODAS....">TODAS</option>` + 
+            select.innerHTML = `<option value="TODAS">TODAS LAS SEMANAS</option>` + 
                 semanasKeys.map(sem => `<option value="${sem}">${sem}</option>`).join('');
             
             if(semanasKeys.includes(valorActual) || valorActual === "TODAS") {
