@@ -562,7 +562,6 @@
         let ordenRankingSemanaTipo = 'unidades';
         let productoSeleccionadoRanking = null;
         let filtroRankingProductoTexto = "";
-
         function guardarBorrador() {
             localStorage.setItem('app_ventas_ch_borrador_cliente', JSON.stringify(pedidoActualCliente));
             localStorage.setItem('app_ventas_ch_borrador_items', JSON.stringify(itemsPedidoActual));
@@ -1584,7 +1583,6 @@
                     </tr>
                 `;
             }).join('');
-
             if (productoSeleccionadoRanking) {
                 let prodActual = rankingArray.find(item => String(item.codigo) === String(productoSeleccionadoRanking));
                 if (prodActual) {
@@ -1633,7 +1631,6 @@
             const numerosEl = document.getElementById('detalle-prod-numeros');
             const listaEl = document.getElementById('detalle-prod-lista');
             if (!panel || !tituloEl || !numerosEl || !listaEl) return;
-
             let aparicionesOrdenadas = [...(prod.apariciones || [])].sort((a, b) => a.numOrden - b.numOrden);
             let numerosUnicos = [];
             let vistos = new Set();
@@ -1644,12 +1641,10 @@
                     numerosUnicos.push(etiqueta);
                 }
             });
-
             tituloEl.innerText = `[${prod.codigo}] ${prod.nombre}`;
             numerosEl.innerHTML = numerosUnicos.length > 0
                 ? numerosUnicos.map(num => `<span class="bg-blue-900 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-sm">${num}</span>`).join('')
                 : `<span class="text-xs text-gray-500">Sin pedidos en historial</span>`;
-
             listaEl.innerHTML = aparicionesOrdenadas.map(ap => `
                 <div class="p-2 flex justify-between items-center gap-2">
                     <div>
@@ -1661,7 +1656,6 @@
                     </div>
                 </div>
             `).join('');
-
             panel.classList.remove('hidden');
         }
         function cerrarDetalleProducto(limpiarSeleccion = true) {
@@ -1679,11 +1673,20 @@
                 renderResumenProducto();
             }
         }
+        function obtenerNumeroSemana(semana) {
+            const match = String(semana || "").match(/(\d+)/);
+            return match ? parseInt(match[1], 10) : 0;
+        }
         function poblarSelectorSemanasExportar() {
             const select = document.getElementById('select-semana-exportar');
             if(!select) return;
             let valorActual = select.value;
-            let semanasKeys = Object.keys(reportesSemanales);
+            let semanasKeys = Object.keys(reportesSemanales).sort((a, b) => {
+                const numA = obtenerNumeroSemana(a);
+                const numB = obtenerNumeroSemana(b);
+                if (numB !== numA) return numB - numA;
+                return b.localeCompare(a, 'es', { numeric: true });
+            });
             
             select.innerHTML = `<option value="TODAS">TODAS LAS SEMANAS</option>` + 
                 semanasKeys.map(sem => `<option value="${sem}">${sem}</option>`).join('');
@@ -2109,3 +2112,6 @@
     </script>
 </body>
 </html>
+```[cite: 5]
+
+¿También te gustaría que el bloque de **Reporte Semanal Acumulado** debajo del selector muestre las semanas en ese mismo orden de la más reciente a la más antigua?
