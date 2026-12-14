@@ -67,7 +67,7 @@
                         <input type="text" id="input-buscar-cliente" placeholder="Buscar cliente" class="uppercase-input w-full p-2 pr-10 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none" oninput="filtrarClientes()">
                         <button type="button" onclick="limpiarCliente()" class="absolute right-2 text-gray-400 hover:text-red-600 p-1" title="Limpiar cliente"><i class="fa-solid fa-xmark text-lg"></i></button>
                     </div>
-                    <div id="lista-clientes-sugeridos" class="absolute z-10 w-full left-0 bg-white border mt-1 rounded-md shadow-lg max-h-48 overflow-y-auto hidden"></div>
+                    <div id="lista-clientes-sugeridos" class="absolute z-30 w-full md:w-[115%] left-0 bg-white border border-blue-200 mt-1 rounded-md shadow-xl max-h-72 overflow-y-auto divide-y divide-gray-100 hidden"></div>
                 </div>
                 <div class="bg-white p-4 rounded-lg shadow relative">
                     <label class="block text-sm font-semibold text-gray-700 mb-1"></label>
@@ -75,7 +75,7 @@
                         <input type="text" id="input-buscar-producto" placeholder="Buscar producto" class="uppercase-input w-full p-2 pr-10 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none" oninput="filtrarProductos()">
                         <button type="button" onclick="limpiarProducto()" class="absolute right-2 text-gray-400 hover:text-red-600 p-1" title="Limpiar producto"><i class="fa-solid fa-xmark text-lg"></i></button>
                     </div>
-                    <div id="lista-productos-sugeridos" class="absolute z-10 w-full left-0 bg-white border mt-1 rounded-md shadow-lg max-h-48 overflow-y-auto hidden"></div>
+                    <div id="lista-productos-sugeridos" class="absolute z-30 w-full md:w-[115%] left-0 md:left-auto md:right-0 bg-white border border-green-200 mt-1 rounded-md shadow-xl max-h-72 overflow-y-auto divide-y divide-gray-100 hidden"></div>
                 </div>
             </div>
             <div class="bg-white p-4 rounded-lg shadow relative">
@@ -808,6 +808,9 @@
                 </tr>
             `).join('');
         }
+        function escaparComillasJS(texto) {
+            return String(texto || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
         function filtrarClientes() {
             const inputEl = document.getElementById('input-buscar-cliente');
             const contenedor = document.getElementById('lista-clientes-sugeridos');
@@ -819,11 +822,11 @@
             }
             const filtrados = listaClientes.filter(c => c.codigo.toUpperCase().includes(query) || c.nombre.toUpperCase().includes(query));
             if(filtrados.length === 0) {
-                contenedor.innerHTML = `<div class="p-2 text-gray-400 text-sm">No se encontraron clientes</div>`;
+                contenedor.innerHTML = `<div class="p-3 text-gray-400 text-sm">No se encontraron clientes</div>`;
             } else {
                 contenedor.innerHTML = filtrados.map(c => `
-                    <div onclick="seleccionarCliente('${c.codigo}', '${c.nombre}')" class="p-2 hover:bg-blue-50 cursor-pointer border-b text-sm">
-                        <span class="font-bold text-blue-900">[${c.codigo}]</span> ${c.nombre}
+                    <div onclick="seleccionarCliente('${escaparComillasJS(c.codigo)}', '${escaparComillasJS(c.nombre)}')" class="px-3.5 py-2.5 hover:bg-blue-50 active:bg-blue-100 cursor-pointer text-sm leading-snug break-words">
+                        <span class="font-bold text-blue-900">[${c.codigo}]</span> <span class="font-medium text-gray-800">${c.nombre}</span>
                     </div>
                 `).join('');
             }
@@ -858,11 +861,11 @@
             }
             const filtrados = listaProductos.filter(p => p.codigo.toUpperCase().includes(query) || p.nombre.toUpperCase().includes(query));
             if(filtrados.length === 0) {
-                contenedor.innerHTML = `<div class="p-2 text-gray-400 text-sm">No se encontraron productos</div>`;
+                contenedor.innerHTML = `<div class="p-3 text-gray-400 text-sm">No se encontraron productos</div>`;
             } else {
                 contenedor.innerHTML = filtrados.map(p => `
-                    <div onclick="iniciarSeleccionCantidad('${p.codigo}', '${p.nombre}', ${p.precio})" class="p-2 hover:bg-green-50 cursor-pointer border-b text-sm">
-                        <span class="font-bold text-blue-600">[${p.codigo}]</span> ${p.nombre} - <span class="text-green-600 font-semibold">${formatLempirasConDecimales(p.precio)}</span>
+                    <div onclick="iniciarSeleccionCantidad('${escaparComillasJS(p.codigo)}', '${escaparComillasJS(p.nombre)}', ${p.precio})" class="px-3.5 py-2.5 hover:bg-green-50 active:bg-green-100 cursor-pointer text-sm leading-snug break-words">
+                        <span class="font-bold text-blue-600">[${p.codigo}]</span> <span class="font-medium text-gray-800">${p.nombre}</span> <span class="text-green-700 font-bold whitespace-nowrap">- ${formatLempirasConDecimales(p.precio)}</span>
                     </div>
                 `).join('');
             }
