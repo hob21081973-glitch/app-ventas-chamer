@@ -865,7 +865,7 @@
             } else {
                 contenedor.innerHTML = filtrados.map(p => `
                     <div onclick="iniciarSeleccionCantidad('${escaparComillasJS(p.codigo)}', '${escaparComillasJS(p.nombre)}', ${p.precio})" class="px-3.5 py-2.5 hover:bg-green-50 active:bg-green-100 cursor-pointer text-sm leading-snug break-words">
-                        <span class="font-bold text-blue-600">[${p.codigo}]</span> <span class="font-medium text-gray-800">${p.nombre}</span> <span class="text-green-700 font-bold whitespace-nowrap">- ${formatLempirasConDecimales(p.precio)}</span>
+                        <span class="font-bold text-blue-600">[${p.codigo}]</span> <span class="font-medium text-gray-800">${p.nombre}</span> <span class="text-green-700 font-bold whitespace-nowrap">${formatLempirasConDecimales(p.precio)}</span>
                     </div>
                 `).join('');
             }
@@ -882,7 +882,7 @@
             productoSeleccionadoTemporal = { codigo, nombre, precio };
             indiceItemEditandoCantidad = null;
             const inputProd = document.getElementById('input-buscar-producto');
-            if(inputProd) inputProd.value = `[${codigo}] ${nombre} - ${formatLempirasConDecimales(precio)}`;
+            if(inputProd) inputProd.value = `[${codigo}] ${nombre} ${formatLempirasConDecimales(precio)}`;
             const sugeridos = document.getElementById('lista-productos-sugeridos');
             if(sugeridos) sugeridos.classList.add('hidden');
             numeroCantidadActual = "";
