@@ -878,6 +878,13 @@
             if(sugeridos) sugeridos.classList.add('hidden');
             productoSeleccionadoTemporal = null;
         }
+        function enfocarBuscarProducto() {
+            const inputProd = document.getElementById('input-buscar-producto');
+            if (!inputProd) return;
+            setTimeout(() => {
+                inputProd.focus();
+            }, 30);
+        }
         function iniciarSeleccionCantidad(codigo, nombre, precio) {
             productoSeleccionadoTemporal = { codigo, nombre, precio };
             indiceItemEditandoCantidad = null;
@@ -937,6 +944,7 @@
                 renderTablaPedidoActual();
             }
             guardarBorrador();
+            enfocarBuscarProducto();
         }
         function abrirModalNumeroPedido(id) {
             let p = historialPedidos.find(item => item.id === id);
