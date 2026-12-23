@@ -540,7 +540,7 @@
             <input type="hidden" id="incidencia-pedido-id">
             <div class="space-y-3 text-sm">
                 <div>
-                    <label class="block text-xs font-semibold text-gray-600 mb-1">Número de Pedido</label>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Semana / Número de Pedido</label>
                     <input type="text" id="incidencia-num" readonly class="w-full p-2 bg-gray-100 border rounded font-bold text-blue-900">
                 </div>
                 <div>
@@ -594,7 +594,7 @@
         
         let pedidoIdEditandoNumero = null;
         let numeroPedidoTemporalInput = "";
-        let incidenciaPedidoActualId = null;
+        let incidenciaPedidoClaveActual = null;
         let ordenRankingSemanaTipo = 'unidades';
         let productoSeleccionadoRanking = null;
         let filtroRankingProductoTexto = "";
@@ -619,6 +619,28 @@
         }
         function getNumeroPedidoOrden(pedido) {
             return parseInt(String(pedido?.id || pedido?.numeroPedido || '').replace(/[^0-9]/g, ''), 10) || 0;
+        }
+        function getPedidoClave(semana, pedido) {
+            return pedido?._uid || `${semana}::${pedido?.id ?? ''}`;
+        }
+        function normalizarReportesSemanales() {
+            let mutado = false;
+            Object.entries(reportesSemanales).forEach(([sem, arr]) => {
+                if (!Array.isArray(arr)) return;
+                arr.forEach((p, idx) => {
+                    if (!p._semana) {
+                        p._semana = sem;
+                        mutado = true;
+                    }
+                    if (!p._uid) {
+                        p._uid = `${sem}::${p.id}::${idx}`;
+                        mutado = true;
+                    }
+                });
+            });
+            if (mutado) {
+                localStorage.setItem('app_ventas_ch_semanales', JSON.stringify(reportesSemanales));
+            }
         }
         
         // FUNCIONES DE RESPALDO Y RESTAURACIÓN
@@ -696,6 +718,7 @@
             }
         };
         window.addEventListener('DOMContentLoaded', () => {
+            normalizarReportesSemanales();
             sincronizarGoogleSheets();
             cargarPedidosRemotos();
             
@@ -1294,10 +1317,13 @@
                 return;
             }
             let idsSeleccionados = Array.from(checkboxes).map(cb => cb.value);
+            const loteStamp = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
             let pedidosAMover = historialPedidos
                 .filter(p => idsSeleccionados.includes(p.id))
-                .map(p => ({
+                .map((p, idx) => ({
                     ...p,
+                    _semana: semanaInput,
+                    _uid: `${semanaInput}::${p.id}::${loteStamp}_${idx}`,
                     valorEntrega: p.gestionado ? p.valorEntrega : null,
                     comentarioEntrega: p.gestionado ? (p.comentarioEntrega || "") : "",
                     gestionado: Boolean(p.gestionado)
@@ -1947,9 +1973,11 @@
             let listaPedidos = [];
             
             if (semanaSeleccionada === "TODAS") {
-                Object.values(reportesSemanales).forEach(arr => listaPedidos.push(...arr));
+                Object.entries(reportesSemanales).forEach(([sem, arr]) => {
+                    (arr || []).forEach(p => listaPedidos.push({ ...p, _semana: p._semana || sem }));
+                });
             } else {
-                listaPedidos = reportesSemanales[semanaSeleccionada] || [];
+                listaPedidos = (reportesSemanales[semanaSeleccionada] || []).map(p => ({ ...p, _semana: semanaSeleccionada }));
             }
             
             return listaPedidos.sort((a, b) => getNumeroPedidoOrden(b) - getNumeroPedidoOrden(a));
@@ -2086,6 +2114,11 @@
                     tbodyInc.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-gray-400">No hay pedidos asignados para esta semana</td></tr>`;
                 } else {
                     tbodyInc.innerHTML = pedidosIncidenciasOrdenados.map(p => {
+                        let semFila = p._semana || semanaSeleccionada;
+                        let claveEncoded = encodeURIComponent(getPedidoClave(semFila, p));
+                        let badgeSemana = (semanaSeleccionada === "TODAS")
+                            ? `<div class="text-[10px] font-bold text-indigo-700">${semFila}</div>`
+                            : '';
                         let entregaTexto = (p.gestionado && p.valorEntrega !== null && p.valorEntrega !== undefined && p.valorEntrega !== "")
                             ? formatLempiras(p.valorEntrega)
                             : `<span class="text-gray-400 italic"></span>`;
@@ -2093,8 +2126,8 @@
                             ? (p.comentarioEntrega || '<span class="text-gray-400 italic">Sin incidencia</span>')
                             : `<span class="text-gray-400 italic">Pendiente de gestionar</span>`;
                         return `
-                            <tr class="border-b hover:bg-blue-50 cursor-pointer transition-colors" onclick="abrirModalIncidencia('${p.id}')" title="Toca para gestionar entrega e incidencia">
-                                <td class="p-2 border font-semibold">${p.numeroPedido}</td>
+                            <tr class="border-b hover:bg-blue-50 cursor-pointer transition-colors" onclick="abrirModalIncidencia('${claveEncoded}')" title="Toca para gestionar entrega e incidencia">
+                                <td class="p-2 border font-semibold">${badgeSemana}${p.numeroPedido}</td>
                                 <td class="p-2 border">[${p.cliente.codigo}] ${p.cliente.nombre}</td>
                                 <td class="p-2 border text-right">${formatLempiras(p.total)}</td>
                                 <td class="p-2 border text-right font-bold text-blue-950">${entregaTexto}</td>
@@ -2152,29 +2185,38 @@
                 icon.classList.remove('rotate-90');
             }
         }
-        function abrirModalIncidencia(id) {
-            let pedidosParaReporte = obtenerPedidosFiltradosExportar();
-            let p = pedidosParaReporte.find(item => item.id === id);
-            if(!p) return;
-            incidenciaPedidoActualId = id;
-            document.getElementById('incidencia-pedido-id').value = p.id;
-            document.getElementById('incidencia-num').value = p.numeroPedido;
-            document.getElementById('incidencia-cliente').value = `[${p.cliente.codigo}] ${p.cliente.nombre}`;
-            document.getElementById('incidencia-valor-facturado').value = formatLempiras(p.total);
-            document.getElementById('incidencia-valor-entrega').value = (p.gestionado && p.valorEntrega !== null && p.valorEntrega !== undefined && p.valorEntrega !== "")
-                ? Math.round(p.valorEntrega)
+        function abrirModalIncidencia(claveEncoded) {
+            const clave = decodeURIComponent(claveEncoded);
+            let encontrada = null;
+            let semanaEncontrada = "";
+            for (const [sem, arr] of Object.entries(reportesSemanales)) {
+                const item = (arr || []).find(p => getPedidoClave(sem, p) === clave);
+                if (item) {
+                    encontrada = item;
+                    semanaEncontrada = sem;
+                    break;
+                }
+            }
+            if(!encontrada) return;
+            incidenciaPedidoClaveActual = getPedidoClave(semanaEncontrada, encontrada);
+            document.getElementById('incidencia-pedido-id').value = encontrada.id;
+            document.getElementById('incidencia-num').value = `${semanaEncontrada} • ${encontrada.numeroPedido}`;
+            document.getElementById('incidencia-cliente').value = `[${encontrada.cliente.codigo}] ${encontrada.cliente.nombre}`;
+            document.getElementById('incidencia-valor-facturado').value = formatLempiras(encontrada.total);
+            document.getElementById('incidencia-valor-entrega').value = (encontrada.gestionado && encontrada.valorEntrega !== null && encontrada.valorEntrega !== undefined && encontrada.valorEntrega !== "")
+                ? Math.round(encontrada.valorEntrega)
                 : "";
-            document.getElementById('incidencia-comentario').value = p.comentarioEntrega || "";
+            document.getElementById('incidencia-comentario').value = encontrada.comentarioEntrega || "";
             const modal = document.getElementById('modal-incidencia');
             if(modal) modal.classList.remove('hidden');
         }
         function cerrarModalIncidencia() {
             const modal = document.getElementById('modal-incidencia');
             if(modal) modal.classList.add('hidden');
-            incidenciaPedidoActualId = null;
+            incidenciaPedidoClaveActual = null;
         }
         function guardarModalIncidencia() {
-            if(incidenciaPedidoActualId === null) return;
+            if(!incidenciaPedidoClaveActual) return;
             let valEntregaInput = document.getElementById('incidencia-valor-entrega').value.trim();
             let comentarioInput = document.getElementById('incidencia-comentario').value.toUpperCase().trim();
             if (valEntregaInput === "") {
@@ -2186,14 +2228,16 @@
                 alert("Ingrese un monto válido para el valor de entrega.");
                 return;
             }
-            Object.values(reportesSemanales).forEach(arr => {
-                let encontrado = arr.find(item => item.id === incidenciaPedidoActualId);
+            for (const [sem, arr] of Object.entries(reportesSemanales)) {
+                const encontrado = (arr || []).find(item => getPedidoClave(sem, item) === incidenciaPedidoClaveActual);
                 if(encontrado) {
                     encontrado.valorEntrega = nuevoValorEntrega;
                     encontrado.comentarioEntrega = comentarioInput;
+                    encontrado._semana = sem;
                     encontrado.gestionado = true;
+                    break;
                 }
-            });
+            }
             localStorage.setItem('app_ventas_ch_semanales', JSON.stringify(reportesSemanales));
             
             cerrarModalIncidencia();
@@ -2284,6 +2328,7 @@
             doc.setFont("helvetica", "normal");
             doc.text(`Total Facturado: ${formatLempiras(sumaFacturado)}   |   Total Entrega: ${formatLempiras(sumaEntrega)}   |   Diferencia: ${formatLempiras(diferenciaMontos)}`, 14, 25);
             let datosTabla = pedidosOrdenados.map(p => {
+                let semCol = (semanaSeleccionada === "TODAS" && p._semana) ? `${p._semana} ` : "";
                 let entregaPdf = (p.gestionado && p.valorEntrega !== null && p.valorEntrega !== undefined && p.valorEntrega !== "")
                     ? formatLempiras(p.valorEntrega)
                     : "";
@@ -2291,7 +2336,7 @@
                     ? (p.comentarioEntrega || "Sin incidencia")
                     : "";
                 return [
-                    p.numeroPedido,
+                    `${semCol}${p.numeroPedido}`,
                     `[${p.cliente.codigo}] ${p.cliente.nombre}`,
                     formatLempiras(p.total),
                     entregaPdf,
@@ -2309,11 +2354,11 @@
                 ]],
                 body: datosTabla,
                 columnStyles: {
-                    0: { cellWidth: 22 },
-                    1: { cellWidth: 60 },
+                    0: { cellWidth: 28 },
+                    1: { cellWidth: 56 },
                     2: { cellWidth: 28, halign: 'right' },
                     3: { cellWidth: 28, halign: 'right' },
-                    4: { cellWidth: 42 }
+                    4: { cellWidth: 40 }
                 },
                 styles: { fontSize: 9, cellPadding: 3 },
                 headStyles: { fillColor: [30, 64, 175] }
